@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NetScan — Network Security Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ═══════════════════════════════════════════
+     Design System — Cyberpunk Dark Terminal
+     Colors: Deep black + electric green + amber alerts
+  ════════════════════════════════════════════ */
+  :root {
+    --bg-void:    #050709;
+    --bg-panel:   #0a0e13;
+    --bg-card:    #0f1519;
+    --bg-hover:   #141c24;
+    --border:     #1e2d3d;
+    --border-hi:  #2a4060;
+    --green:      #00e676;
+    --green-dim:  #007a40;
+    --green-glow: rgba(0,230,118,0.12);
+    --amber:      #ffab00;
+    --amber-dim:  #7a5000;
+    --red:        #ff3d3d;
+    --red-dim:    #7a0000;
+    --blue:       #40a9ff;
+    --purple:     #b39ddb;
+    --text-pri:   #d0e8ff;
+    --text-sec:   #607080;
+    --text-dim:   #3a4a5a;
+    --mono:       'Share Tech Mono', monospace;
+    --sans:       'Exo 2', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-void);
+    color: var(--text-pri);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Scanline overlay ─────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── Top bar ──────────────────────────────────────────── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+    height: 56px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    color: var(--green);
+    letter-spacing: 0.1em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-bracket { color: var(--text-dim); }
+
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-sec);
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; box-shadow: 0 0 6px var(--green); }
+    50%      { opacity: 0.4; box-shadow: none; }
+  }
+
+  #clock { color: var(--green); }
+
+  /* ── Layout ───────────────────────────────────────────── */
+  .app { display: flex; min-height: calc(100vh - 56px); }
+
+  /* ── Sidebar ──────────────────────────────────────────── */
+  nav {
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .nav-section {
+    padding: 0.4rem 1.2rem;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-family: var(--mono);
+    margin-top: 1rem;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0.55rem 1.2rem;
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: var(--text-sec);
+    border-left: 2px solid transparent;
+    transition: all 0.15s;
+    font-family: var(--sans);
+    font-weight: 400;
+    user-select: none;
+  }
+
+  .nav-item:hover { color: var(--text-pri); background: var(--bg-hover); }
+
+  .nav-item.active {
+    color: var(--green);
+    border-left-color: var(--green);
+    background: var(--green-glow);
+  }
+
+  .nav-icon {
+    width: 16px; height: 16px;
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+
+  .nav-badge {
+    margin-left: auto;
+    background: var(--red-dim);
+    color: var(--red);
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    padding: 1px 5px;
+    border-radius: 3px;
+    display: none;
+  }
+
+  .nav-badge.visible { display: block; }
+
+  /* ── Main content ─────────────────────────────────────── */
+  main {
+    flex: 1;
+    padding: 1.5rem;
+    overflow-y: auto;
+    max-height: calc(100vh - 56px);
+  }
+
+  /* ── Panels / Views ───────────────────────────────────── */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── Page header ──────────────────────────────────────── */
+  .page-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .page-title {
+    font-family: var(--mono);
+    font-size: 1.05rem;
+    color: var(--green);
+    letter-spacing: 0.05em;
+  }
+
+  .page-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-sec);
+    margin-top: 0.2rem;
+    font-family: var(--mono);
+  }
+
+  /* ── Buttons ──────────────────────────────────────────── */
+  .btn {
+    padding: 0.5rem 1.2rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    border: 1px solid var(--border-hi);
+    background: transparent;
+    color: var(--text-pri);
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn:hover { border-color: var(--green); color: var(--green); background: var(--green-glow); }
+
+  .btn-primary {
+    border-color: var(--green);
+    color: var(--green);
+    background: var(--green-glow);
+  }
+
+  .btn-primary:hover { background: rgba(0,230,118,0.2); }
+
+  .btn-danger { border-color: var(--red); color: var(--red); }
+  .btn-danger:hover { background: rgba(255,61,61,0.1); }
+
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* ── Cards ────────────────────────────────────────────── */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 1.2rem;
+    margin-bottom: 1rem;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .card-title {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--green);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .card-badge {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    padding: 2px 6px;
+    border: 1px solid;
+    border-radius: 2px;
+  }
+
+  .badge-ok    { color: var(--green); border-color: var(--green-dim); }
+  .badge-warn  { color: var(--amber); border-color: var(--amber-dim); }
+  .badge-crit  { color: var(--red);   border-color: var(--red-dim);   }
+  .badge-info  { color: var(--blue);  border-color: #1e4a7a; }
+
+  /* ── Stat row ─────────────────────────────────────────── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stat-label { font-size: 0.65rem; color: var(--text-sec); font-family: var(--mono); letter-spacing: 0.08em; }
+  .stat-value { font-size: 1.5rem; font-weight: 600; color: var(--green); font-family: var(--mono); }
+  .stat-unit  { font-size: 0.65rem; color: var(--text-dim); }
+
+  /* ── Data table ───────────────────────────────────────── */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+    font-family: var(--mono);
+  }
+
+  .data-table th {
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    color: var(--text-dim);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+
+  .data-table td {
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-sec);
+    vertical-align: top;
+  }
+
+  .data-table td.highlight { color: var(--text-pri); }
+  .data-table tr:hover td { background: var(--bg-hover); }
+
+  /* ── Interface card ───────────────────────────────────── */
+  .iface-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1rem;
+  }
+
+  .iface-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 1rem;
+  }
+
+  .iface-name {
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    color: var(--green);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0.75rem;
+  }
+
+  .link-indicator {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .link-up   { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .link-down { background: var(--text-dim); }
+
+  .iface-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.3rem 0;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+  }
+
+  .iface-row:last-child { border-bottom: none; }
+  .iface-key { color: var(--text-dim); }
+  .iface-val { color: var(--text-pri); }
+
+  /* ── Host list ────────────────────────────────────────── */
+  .host-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  .host-row:hover { background: var(--bg-hover); }
+
+  .host-ip {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--green);
+    min-width: 130px;
+  }
+
+  .host-mac {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-sec);
+    min-width: 150px;
+  }
+
+  .host-vendor { font-size: 0.75rem; color: var(--blue); flex: 1; }
+  .host-hostname { font-size: 0.72rem; color: var(--text-dim); }
+
+  .port-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+  .port-pill {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    padding: 1px 5px;
+    border: 1px solid var(--border-hi);
+    color: var(--text-sec);
+  }
+
+  .port-pill.danger { border-color: var(--red-dim); color: var(--red); }
+
+  /* ── DNS cards ────────────────────────────────────────── */
+  .dns-record {
+    display: flex;
+    gap: 1rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    align-items: flex-start;
+  }
+
+  .dns-type {
+    min-width: 48px;
+    color: var(--amber);
+    font-weight: 600;
+  }
+
+  .dns-values { color: var(--text-sec); flex: 1; }
+  .dns-ttl { color: var(--text-dim); min-width: 60px; text-align: right; }
+
+  /* ── Vuln cards ───────────────────────────────────────── */
+  .vuln-item {
+    padding: 0.75rem;
+    border-left: 3px solid var(--border);
+    margin-bottom: 0.5rem;
+    background: var(--bg-panel);
+  }
+
+  .vuln-item.HIGH     { border-left-color: var(--amber); }
+  .vuln-item.CRITICAL { border-left-color: var(--red); }
+  .vuln-item.MEDIUM   { border-left-color: var(--blue); }
+
+  .vuln-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .vuln-port {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--text-pri);
+  }
+
+  .vuln-severity {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    padding: 1px 5px;
+    border-radius: 2px;
+  }
+
+  .sev-CRITICAL { background: rgba(255,61,61,0.15); color: var(--red); }
+  .sev-HIGH     { background: rgba(255,171,0,0.15); color: var(--amber); }
+  .sev-MEDIUM   { background: rgba(64,169,255,0.15); color: var(--blue); }
+
+  .vuln-desc { font-size: 0.75rem; color: var(--text-sec); }
+  .vuln-rec  { font-size: 0.7rem; color: var(--text-dim); margin-top: 4px; font-family: var(--mono); }
+
+  /* ── Alert stream ─────────────────────────────────────── */
+  .alert-item {
+    display: flex;
+    gap: 1rem;
+    padding: 0.6rem;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    align-items: flex-start;
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateX(-10px); } }
+
+  .alert-type-dos  { color: var(--red); min-width: 90px; }
+  .alert-type-syn  { color: var(--amber); min-width: 90px; }
+  .alert-type-err  { color: var(--text-dim); min-width: 90px; }
+  .alert-src       { color: var(--green); min-width: 120px; }
+  .alert-detail    { color: var(--text-sec); flex: 1; }
+  .alert-time      { color: var(--text-dim); min-width: 80px; text-align: right; }
+
+  /* ── Progress / scanning indicator ───────────────────── */
+  .scan-progress {
+    display: none;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .scan-progress.active { display: flex; }
+
+  .scan-bar-wrap {
+    height: 2px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .scan-bar {
+    height: 100%;
+    background: var(--green);
+    width: 0%;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  .scan-status-text {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-sec);
+  }
+
+  .scan-status-text::before { content: '> '; color: var(--green); }
+
+  /* ── Stage pipeline ───────────────────────────────────── */
+  .pipeline {
+    display: flex;
+    gap: 0;
+    margin-bottom: 1.5rem;
+  }
+
+  .pipeline-stage {
+    flex: 1;
+    padding: 0.75rem 1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-right: none;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: all 0.3s;
+  }
+
+  .pipeline-stage:last-child { border-right: 1px solid var(--border); }
+
+  .pipeline-stage.done    { border-bottom: 2px solid var(--green); }
+  .pipeline-stage.running { border-bottom: 2px solid var(--amber); }
+  .pipeline-stage.error   { border-bottom: 2px solid var(--red); }
+
+  .stage-num  { color: var(--text-dim); font-size: 0.6rem; }
+  .stage-name { color: var(--text-pri); }
+  .stage-icon { font-size: 0.65rem; }
+  .stage-icon.done    { color: var(--green); }
+  .stage-icon.running { color: var(--amber); animation: blink 1s step-end infinite; }
+  .stage-icon.error   { color: var(--red); }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ── Tabs ─────────────────────────────────────────────── */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1rem;
+  }
+
+  .tab {
+    padding: 0.5rem 1rem;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-sec);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+
+  .tab:hover { color: var(--text-pri); }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+  /* ── Terminal / raw output ────────────────────────────── */
+  .terminal {
+    background: #000;
+    border: 1px solid var(--border);
+    padding: 1rem;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: #5af78e;
+    max-height: 300px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .terminal .t-dim  { color: var(--text-dim); }
+  .terminal .t-hi   { color: var(--green); }
+  .terminal .t-warn { color: var(--amber); }
+  .terminal .t-err  { color: var(--red); }
+
+  /* ── Capability badge bar ─────────────────────────────── */
+  .cap-bar {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+
+  .cap-badge {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    padding: 3px 8px;
+    border: 1px solid;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .cap-badge.on  { color: var(--green); border-color: var(--green-dim); }
+  .cap-badge.off { color: var(--text-dim); border-color: var(--border); }
+
+  /* ── Map / topology ───────────────────────────────────── */
+  .topology {
+    position: relative;
+    height: 300px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin-bottom: 1rem;
+  }
+
+  .topo-node {
+    position: absolute;
+    width: 64px;
+    height: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    transform: translate(-50%, -50%);
+  }
+
+  .topo-icon {
+    width: 36px; height: 36px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-hi);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+  }
+
+  .topo-label {
+    font-family: var(--mono);
+    font-size: 0.58rem;
+    color: var(--text-sec);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .topo-node.gateway .topo-icon { border-color: var(--amber); color: var(--amber); }
+  .topo-node.self    .topo-icon { border-color: var(--green); color: var(--green); }
+  .topo-node.host    .topo-icon { border-color: var(--border-hi); }
+
+  .topo-svg {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  /* ── Empty state ──────────────────────────────────────── */
+  .empty {
+    text-align: center;
+    padding: 3rem;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+
+  .empty-icon { font-size: 2rem; margin-bottom: 0.5rem; opacity: 0.3; }
+  .empty-hint { font-size: 0.7rem; margin-top: 0.25rem; }
+
+  /* ── Responsive ───────────────────────────────────────── */
+  @media (max-width: 768px) {
+    nav { width: 180px; }
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    .pipeline { flex-wrap: wrap; }
+    .pipeline-stage { flex: 1 1 calc(50% - 0.5rem); border-right: 1px solid var(--border); }
+  }
+
+  @media (max-width: 540px) {
+    nav { display: none; }
+    main { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────────────────────── -->
+<header>
+  <div class="logo">
+    <span class="logo-bracket">[</span>
+    NETSCAN
+    <span class="logo-bracket">]</span>
+    <span style="font-size:0.65rem;color:var(--text-dim);letter-spacing:0">v2.0</span>
+  </div>
+  <div class="header-status">
+    <div id="api-status" style="display:flex;align-items:center;gap:6px">
+      <div class="status-dot" id="status-dot" style="background:var(--text-dim)"></div>
+      <span id="status-label">CONNECTING...</span>
+    </div>
+    <span id="clock"></span>
+  </div>
+</header>
+
+<div class="app">
+
+<!-- ── Sidebar nav ──────────────────────────────────────────────────────────── -->
+<nav>
+  <div class="nav-section">Scanner</div>
+  <div class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+      <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+    </svg>
+    Dashboard
+  </div>
+  <div class="nav-item" data-view="physical" onclick="switchView('physical')">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M5 12H3m18 0h-2m-9-9v2m0 14v2M6.34 6.34l-1.42-1.42m14.14 14.14-1.42-1.42M6.34 17.66l-1.42 1.42M19.08 4.92l-1.42 1.42"/>
+      <circle cx="12" cy="12" r="4"/>
+    </svg>
+    Physical Layer
+  </div>
+  <div class="nav-item" data-view="router" onclick="switchView('router')">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M22 12H2"/><path d="M5 8l-3 4 3 4"/><path d="M19 8l3 4-3 4"/>
+      <circle cx="12" cy="12" r="2"/>
+    </svg>
+    Router / Gateway
+  </div>
+  <div class="nav-item" data-view="ip" onclick="switchView('ip')">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/>
+      <line x1="6" y1="6" x2="6" y2="6"/><line x1="6" y1="18" x2="6" y2="18"/>
+    </svg>
+    IP Addresses
+  </div>
+  <div class="nav-item" data-view="dns" onclick="switchView('dns')">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10"/>
+      <path d="M2 12h20"/>
+    </svg>
+    DNS Analysis
+  </div>
+
+  <div class="nav-section">Security</div>
+  <div class="nav-item" data-view="vulns" onclick="switchView('vulns')">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </svg>
+    Vulnerabilities
+    <span class="nav-badge" id="vuln-badge">0</span>
+  </div>
+  <div class="nav-item" data-view="dos" onclick="switchView('dos')">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+    </svg>
+    DoS Monitor
+    <span class="nav-badge" id="dos-badge">0</span>
+  </div>
+  <div class="nav-item" data-view="alerts" onclick="switchView('alerts')">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+    </svg>
+    Alert Log
+    <span class="nav-badge" id="alert-badge">0</span>
+  </div>
+</nav>
+
+<!-- ── Main content ─────────────────────────────────────────────────────────── -->
+<main>
+
+  <!-- ═══════════ DASHBOARD ══════════════════════════════════════════════════ -->
+  <div class="view active" id="view-dashboard">
+    <div class="page-header">
+      <div>
+        <div class="page-title">// NETWORK OVERVIEW</div>
+        <div class="page-subtitle">Full pipeline scan — all four stages</div>
+      </div>
+      <button class="btn btn-primary" id="btn-full-scan" onclick="runFullScan()">
+        ▶ RUN FULL SCAN
+      </button>
+    </div>
+
+    <!-- Capability bar -->
+    <div class="cap-bar" id="cap-bar">
+      <div class="cap-badge off">⬤ psutil</div>
+      <div class="cap-badge off">⬤ netifaces</div>
+      <div class="cap-badge off">⬤ nmap</div>
+      <div class="cap-badge off">⬤ scapy</div>
+      <div class="cap-badge off">⬤ dnspython</div>
+    </div>
+
+    <!-- Pipeline stages -->
+    <div class="pipeline">
+      <div class="pipeline-stage" id="stage-physical">
+        <span class="stage-num">01</span>
+        <span class="stage-name">Physical</span>
+        <span class="stage-icon" id="icon-physical">○</span>
+      </div>
+      <div class="pipeline-stage" id="stage-router">
+        <span class="stage-num">02</span>
+        <span class="stage-name">Router</span>
+        <span class="stage-icon" id="icon-router">○</span>
+      </div>
+      <div class="pipeline-stage" id="stage-ip">
+        <span class="stage-num">03</span>
+        <span class="stage-name">IP / Ports</span>
+        <span class="stage-icon" id="icon-ip">○</span>
+      </div>
+      <div class="pipeline-stage" id="stage-dns">
+        <span class="stage-num">04</span>
+        <span class="stage-name">DNS</span>
+        <span class="stage-icon" id="icon-dns">○</span>
+      </div>
+    </div>
+
+    <!-- Scan progress -->
+    <div class="scan-progress" id="scan-progress">
+      <div class="scan-bar-wrap"><div class="scan-bar" id="scan-bar"></div></div>
+      <div class="scan-status-text" id="scan-status-text">Initializing...</div>
+    </div>
+
+    <!-- Stats row -->
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">INTERFACES</div>
+        <div class="stat-value" id="stat-ifaces">—</div>
+        <div class="stat-unit">network adapters</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">HOSTS FOUND</div>
+        <div class="stat-value" id="stat-hosts">—</div>
+        <div class="stat-unit">via ARP scan</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">OPEN PORTS</div>
+        <div class="stat-value" id="stat-ports">—</div>
+        <div class="stat-unit">across all hosts</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">VULNS</div>
+        <div class="stat-value" id="stat-vulns" style="color:var(--amber)">—</div>
+        <div class="stat-unit">security issues</div>
+      </div>
+    </div>
+
+    <!-- Network topology map -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">// TOPOLOGY MAP</div>
+      </div>
+      <div class="topology" id="topology">
+        <svg class="topo-svg" id="topo-svg"></svg>
+        <div class="empty" id="topo-empty">
+          <div class="empty-icon">⬡</div>
+          Run a scan to map your network topology
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ PHYSICAL LAYER ═════════════════════════════════════════════ -->
+  <div class="view" id="view-physical">
+    <div class="page-header">
+      <div>
+        <div class="page-title">// STAGE 1 — PHYSICAL CONNECTIONS</div>
+        <div class="page-subtitle">Network interfaces · MAC addresses · Link status · Speed</div>
+      </div>
+      <button class="btn" onclick="scanPhysical()">↻ SCAN</button>
+    </div>
+    <div id="physical-content">
+      <div class="empty"><div class="empty-icon">⬡</div>No data yet<div class="empty-hint">Click SCAN to enumerate interfaces</div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ ROUTER / GATEWAY ═══════════════════════════════════════════ -->
+  <div class="view" id="view-router">
+    <div class="page-header">
+      <div>
+        <div class="page-title">// STAGE 2 — ROUTER & GATEWAY</div>
+        <div class="page-subtitle">Default gateway · ARP hosts · Latency · Manufacturer</div>
+      </div>
+      <button class="btn" onclick="scanRouter()">↻ SCAN</button>
+    </div>
+    <div id="router-content">
+      <div class="empty"><div class="empty-icon">⬡</div>No data yet<div class="empty-hint">Click SCAN to discover your gateway</div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ IP ADDRESSES ════════════════════════════════════════════════ -->
+  <div class="view" id="view-ip">
+    <div class="page-header">
+      <div>
+        <div class="page-title">// STAGE 3 — IP ADDRESSES & PORT SCAN</div>
+        <div class="page-subtitle">Live hosts · Open ports · Services · OS fingerprint</div>
+      </div>
+      <button class="btn" onclick="scanIP()">↻ SCAN</button>
+    </div>
+    <div id="ip-content">
+      <div class="empty"><div class="empty-icon">⬡</div>No data yet<div class="empty-hint">Click SCAN to enumerate hosts and ports</div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ DNS ══════════════════════════════════════════════════════════ -->
+  <div class="view" id="view-dns">
+    <div class="page-header">
+      <div>
+        <div class="page-title">// STAGE 4 — DNS ANALYSIS</div>
+        <div class="page-subtitle">A · AAAA · MX · NS · TXT · DNSSEC · Leak detection</div>
+      </div>
+      <div style="display:flex;gap:0.5rem;align-items:center">
+        <input id="dns-domain-input" placeholder="domain.com, another.com"
+          style="background:var(--bg-card);border:1px solid var(--border);color:var(--text-pri);
+                 padding:0.4rem 0.7rem;font-family:var(--mono);font-size:0.75rem;width:220px">
+        <button class="btn" onclick="scanDNS()">↻ SCAN</button>
+      </div>
+    </div>
+    <div id="dns-content">
+      <div class="empty"><div class="empty-icon">⬡</div>No data yet<div class="empty-hint">Enter domains or leave blank for auto-discovery</div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ VULNERABILITIES ═════════════════════════════════════════════ -->
+  <div class="view" id="view-vulns">
+    <div class="page-header">
+      <div>
+        <div class="page-title">// VULNERABILITY ANALYSIS</div>
+        <div class="page-subtitle">Rule-based port risk assessment · Remediation guidance</div>
+      </div>
+    </div>
+    <div id="vulns-content">
+      <div class="empty"><div class="empty-icon">⬡</div>Run an IP scan first<div class="empty-hint">Vulnerability analysis runs automatically after port scan</div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════ DoS MONITOR ═════════════════════════════════════════════════ -->
+  <div class="view" id="view-dos">
+    <div class="page-header">
+      <div>
+        <div class="page-title">// DoS / TRAFFIC MONITOR</div>
+        <div class="page-subtitle">Real-time packet rate · SYN flood detection · Source IP tracking</div>
+      </div>
+      <div style="display:flex;gap:0.5rem">
+        <button class="btn btn-primary" id="btn-start-monitor" onclick="startMonitor()">▶ START</button>
+        <button class="btn btn-danger" id="btn-stop-monitor" onclick="stopMonitor()" disabled>■ STOP</button>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">MONITOR STATUS</div>
+        <div class="stat-value" id="mon-status" style="color:var(--text-dim)">IDLE</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">ALERTS FIRED</div>
+        <div class="stat-value" id="mon-alerts" style="color:var(--amber)">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">DoS THRESHOLD</div>
+        <div class="stat-value">500</div>
+        <div class="stat-unit">packets/sec</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">SYN THRESHOLD</div>
+        <div class="stat-value">200</div>
+        <div class="stat-unit">SYN pkts/sec</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">// LIVE ALERT STREAM</div>
+        <span style="font-family:var(--mono);font-size:0.65rem;color:var(--text-dim);margin-left:auto">
+          Requires root + scapy
+        </span>
+      </div>
+      <div id="dos-stream" style="max-height:400px;overflow-y:auto">
+        <div class="empty"><div class="empty-icon">⬡</div>No alerts<div class="empty-hint">Start monitoring to watch live traffic</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ ALERT LOG ════════════════════════════════════════════════════ -->
+  <div class="view" id="view-alerts">
+    <div class="page-header">
+      <div>
+        <div class="page-title">// SECURITY ALERT LOG</div>
+        <div class="page-subtitle">All detected anomalies and events</div>
+      </div>
+      <button class="btn btn-danger" onclick="clearAlerts()">✕ CLEAR</button>
+    </div>
+    <div id="alerts-content">
+      <div class="empty"><div class="empty-icon">⬡</div>No alerts recorded</div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════
+const API = 'http://localhost:5000/api';
+const state = {
+  physical: null, router: null,
+  ip: null, dns: null,
+  vulns: [], alerts: [],
+  monitorActive: false,
+  scanInProgress: false,
+};
+
+const RISKY_PORTS = new Set([21,23,25,110,143,445,3389,5900,6379,9200,11211,27017]);
+
+// ═══════════════════════════════════════════════════════
+// Clock
+// ═══════════════════════════════════════════════════════
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ═══════════════════════════════════════════════════════
+// Navigation
+// ═══════════════════════════════════════════════════════
+function switchView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  document.querySelector(`[data-view="${name}"]`).classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════
+// API helpers
+// ═══════════════════════════════════════════════════════
+async function apiFetch(path) {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+// ═══════════════════════════════════════════════════════
+// Status check
+// ═══════════════════════════════════════════════════════
+async function checkStatus() {
+  try {
+    const d = await apiFetch('/status');
+    document.getElementById('status-dot').style.background = 'var(--green)';
+    document.getElementById('status-label').textContent = 'ONLINE';
+    renderCapabilities(d.capabilities);
+  } catch {
+    document.getElementById('status-dot').style.background = 'var(--red)';
+    document.getElementById('status-label').textContent = 'OFFLINE — start app.py';
+  }
+}
+
+function renderCapabilities(caps) {
+  const bar = document.getElementById('cap-bar');
+  bar.innerHTML = Object.entries(caps).map(([k,v]) =>
+    `<div class="cap-badge ${v?'on':'off'}">⬤ ${k}</div>`
+  ).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// FULL SCAN (SSE pipeline)
+// ═══════════════════════════════════════════════════════
+let scanProgress = 0;
+function setStage(name, status) {
+  const stages = ['physical','router','ip','dns'];
+  const el = document.getElementById('stage-' + name);
+  const icon = document.getElementById('icon-' + name);
+  if (!el) return;
+  el.className = 'pipeline-stage ' + status;
+  const icons = { running:'◉', done:'✓', error:'✕', '':'' };
+  const cls   = { running:'running', done:'done', error:'error' };
+  icon.textContent = icons[status] || '○';
+  icon.className   = 'stage-icon ' + (cls[status] || '');
+}
+
+function setScanProgress(pct, txt) {
+  document.getElementById('scan-progress').classList.add('active');
+  document.getElementById('scan-bar').style.width = pct + '%';
+  document.getElementById('scan-status-text').textContent = txt;
+}
+
+function runFullScan() {
+  if (state.scanInProgress) return;
+  state.scanInProgress = true;
+  document.getElementById('btn-full-scan').disabled = true;
+  ['physical','router','ip','dns'].forEach(s => setStage(s, ''));
+  setScanProgress(0, 'Connecting...');
+  scanProgress = 0;
+
+  const es = new EventSource(API + '/scan/full');
+
+  es.onmessage = e => {
+    const {stage, payload} = JSON.parse(e.data);
+
+    if (stage === 'status') {
+      setScanProgress(scanProgress, payload.message);
+
+    } else if (stage === 'physical') {
+      state.physical = payload;
+      setStage('physical', 'done');
+      scanProgress = 25;
+      setScanProgress(25, 'Physical scan complete');
+      document.getElementById('stat-ifaces').textContent = payload.length;
+      renderPhysical(payload);
+
+    } else if (stage === 'router') {
+      state.router = payload;
+      setStage('router', 'done');
+      scanProgress = 50;
+      setScanProgress(50, 'Gateway discovered');
+      const hn = payload.arp_hosts ? payload.arp_hosts.length : 0;
+      document.getElementById('stat-hosts').textContent = hn;
+      renderRouter(payload);
+      renderTopology(payload);
+
+    } else if (stage === 'ip') {
+      state.ip = payload;
+      setStage('ip', 'done');
+      scanProgress = 75;
+      setScanProgress(75, 'Port scan complete');
+      const totalPorts = payload.reduce((s, h) => s + (h.open_ports||[]).length, 0);
+      document.getElementById('stat-ports').textContent = totalPorts;
+      renderIP(payload);
+
+    } else if (stage === 'vulnerabilities') {
+      state.vulns = payload;
+      const count = payload.reduce((s,h) => s + h.vulnerabilities.length, 0);
+      document.getElementById('stat-vulns').textContent = count;
+      document.getElementById('vuln-badge').textContent = count;
+      document.getElementById('vuln-badge').classList.toggle('visible', count > 0);
+      renderVulns(payload);
+
+    } else if (stage === 'dns') {
+      state.dns = payload;
+      setStage('dns', 'done');
+      setScanProgress(100, 'Scan complete');
+      renderDNS(payload);
+
+    } else if (stage === 'complete') {
+      state.scanInProgress = false;
+      document.getElementById('btn-full-scan').disabled = false;
+
+    } else if (stage.endsWith('_error')) {
+      const base = stage.replace('_error','');
+      setStage(base, 'error');
+      console.error(stage, payload);
+    }
+  };
+
+  es.onerror = () => {
+    es.close();
+    state.scanInProgress = false;
+    document.getElementById('btn-full-scan').disabled = false;
+    setScanProgress(scanProgress, 'Connection error — is the backend running?');
+  };
+}
+
+// ═══════════════════════════════════════════════════════
+// Individual scans
+// ═══════════════════════════════════════════════════════
+async function scanPhysical() {
+  try {
+    const d = await apiFetch('/scan/physical');
+    if (d.success) { state.physical = d.data; renderPhysical(d.data); }
+  } catch(e) { showError('physical-content', e.message); }
+}
+
+async function scanRouter() {
+  try {
+    const d = await apiFetch('/scan/router');
+    if (d.success) { state.router = d.data; renderRouter(d.data); renderTopology(d.data); }
+  } catch(e) { showError('router-content', e.message); }
+}
+
+async function scanIP() {
+  try {
+    const d = await apiFetch('/scan/ip');
+    if (d.success) {
+      state.ip = d.data;
+      renderIP(d.data);
+      // Also run vuln analysis
+      const vr = await fetch(API + '/security/vulnerabilities', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(d.data)
+      });
+      const vd = await vr.json();
+      if (vd.success) { state.vulns = vd.data; renderVulns(vd.data); }
+    }
+  } catch(e) { showError('ip-content', e.message); }
+}
+
+async function scanDNS() {
+  const raw = document.getElementById('dns-domain-input').value;
+  const q = raw.trim() ? `?domains=${encodeURIComponent(raw)}` : '';
+  try {
+    const d = await apiFetch('/scan/dns' + q);
+    if (d.success) { state.dns = d.data; renderDNS(d.data); }
+  } catch(e) { showError('dns-content', e.message); }
+}
+
+// ═══════════════════════════════════════════════════════
+// Renderers
+// ═══════════════════════════════════════════════════════
+
+function renderPhysical(data) {
+  const el = document.getElementById('physical-content');
+  if (!data || !data.length) { el.innerHTML = empty('No interfaces found'); return; }
+  el.innerHTML = `<div class="iface-grid">${data.map(iface => `
+    <div class="iface-card">
+      <div class="iface-name">
+        <div class="link-indicator ${iface.is_up ? 'link-up' : 'link-down'}"></div>
+        ${esc(iface.interface)}
+        <span style="margin-left:auto;font-size:0.65rem;color:var(--text-dim)">${iface.speed_mbps ? iface.speed_mbps+'Mbps' : 'N/A'}</span>
+      </div>
+      ${row('MAC', iface.mac || 'N/A')}
+      ${row('Duplex', iface.duplex || 'N/A')}
+      ${row('MTU', iface.mtu || 'N/A')}
+      ${row('Status', iface.is_up ? '<span style="color:var(--green)">UP</span>' : '<span style="color:var(--red)">DOWN</span>')}
+      ${(iface.ipv4 || []).map(a => row('IPv4', `${a.address} / ${a.netmask || ''}`)).join('')}
+      ${(iface.ipv6 || []).map(a => row('IPv6', a.address.slice(0,30)+'...')).join('')}
+    </div>`).join('')}</div>`;
+}
+
+function row(k, v) {
+  return `<div class="iface-row"><span class="iface-key">${k}</span><span class="iface-val">${v}</span></div>`;
+}
+
+function renderRouter(data) {
+  const el = document.getElementById('router-content');
+  const hosts = data.arp_hosts || [];
+  el.innerHTML = `
+    <div class="stat-grid" style="margin-bottom:1rem">
+      <div class="stat-card">
+        <div class="stat-label">GATEWAY IP</div>
+        <div class="stat-value" style="font-size:1rem">${esc(data.gateway_ip || '—')}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">LATENCY</div>
+        <div class="stat-value">${data.gateway_latency_ms != null ? data.gateway_latency_ms : '—'}</div>
+        <div class="stat-unit">ms RTT</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">MANUFACTURER</div>
+        <div class="stat-value" style="font-size:0.9rem;color:var(--blue)">${esc(data.gateway_manufacturer || '—')}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">ARP HOSTS</div>
+        <div class="stat-value">${hosts.length}</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">// ARP TABLE</div></div>
+      ${hosts.length === 0 ? empty('No ARP hosts found — scapy may not be installed') : `
+      <table class="data-table">
+        <thead><tr><th>IP</th><th>MAC</th><th>Manufacturer</th><th>Hostname</th></tr></thead>
+        <tbody>${hosts.map(h => `
+          <tr>
+            <td class="highlight">${esc(h.ip)}</td>
+            <td>${esc(h.mac || 'N/A')}</td>
+            <td style="color:var(--blue)">${esc(h.manufacturer || '—')}</td>
+            <td style="color:var(--text-dim)">${esc(h.hostname || '—')}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`}
+    </div>`;
+}
+
+function renderIP(data) {
+  const el = document.getElementById('ip-content');
+  if (!data || !data.length) { el.innerHTML = empty('No hosts discovered'); return; }
+  el.innerHTML = data.map(h => `
+    <div class="card" style="margin-bottom:0.75rem">
+      <div class="card-header">
+        <div class="card-title">${esc(h.ip)}</div>
+        ${h.hostname ? `<span style="font-size:0.7rem;color:var(--text-dim);margin-left:8px">${esc(h.hostname)}</span>` : ''}
+        ${h.os_guess ? `<span class="card-badge badge-info" style="margin-left:auto">${esc(h.os_guess)}</span>` : ''}
+      </div>
+      <div style="display:flex;gap:2rem;flex-wrap:wrap">
+        <div>
+          <div style="font-size:0.65rem;color:var(--text-dim);font-family:var(--mono);margin-bottom:0.4rem">OPEN PORTS</div>
+          <div class="port-pills">
+            ${(h.open_ports || []).length === 0
+              ? '<span style="font-size:0.7rem;color:var(--text-dim)">none detected</span>'
+              : (h.open_ports || []).map(p =>
+                  `<span class="port-pill ${RISKY_PORTS.has(p)?'danger':''}">${p}</span>`
+                ).join('')}
+          </div>
+        </div>
+        ${(h.services||[]).length > 0 ? `
+        <div>
+          <div style="font-size:0.65rem;color:var(--text-dim);font-family:var(--mono);margin-bottom:0.4rem">SERVICES</div>
+          <div style="font-size:0.72rem;font-family:var(--mono);color:var(--text-sec)">
+            ${h.services.map(s =>
+              `${s.port}/${s.protocol} ${s.service} ${s.product ? '('+s.product+' '+s.version+')' : ''}`
+            ).join('<br>')}
+          </div>
+        </div>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function renderDNS(data) {
+  const el = document.getElementById('dns-content');
+  const domains = data.domains || [];
+  const leak = data.dns_leak || {};
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-header">
+        <div class="card-title">// DNS LEAK DETECTION</div>
+        ${leak.potentially_leaking
+          ? '<span class="card-badge badge-warn">POSSIBLE LEAK</span>'
+          : '<span class="card-badge badge-ok">OK</span>'}
+      </div>
+      ${(leak.nameservers || []).map(ns => `
+        <div style="display:flex;gap:1rem;padding:0.3rem 0;font-family:var(--mono);font-size:0.75rem;border-bottom:1px solid var(--border)">
+          <span style="color:var(--green);min-width:130px">${esc(ns.nameserver)}</span>
+          <span style="color:var(--text-sec)">${esc(ns.type)}</span>
+        </div>`).join('')}
+      ${leak.error ? `<div style="color:var(--red);font-size:0.75rem;font-family:var(--mono)">${esc(leak.error)}</div>` : ''}
+    </div>
+    ${domains.map(d => `
+    <div class="card" style="margin-bottom:0.75rem">
+      <div class="card-header">
+        <div class="card-title">${esc(d.domain)}</div>
+        <span class="card-badge ${d.dnssec ? 'badge-ok' : 'badge-warn'}">${d.dnssec ? 'DNSSEC ✓' : 'NO DNSSEC'}</span>
+      </div>
+      ${Object.entries(d.records || {}).map(([type, vals]) => `
+        <div class="dns-record">
+          <span class="dns-type">${type}</span>
+          <span class="dns-values">${vals.map(v => esc(v)).join('<br>')}</span>
+          <span class="dns-ttl">${d.ttls[type] != null ? d.ttls[type]+'s TTL' : ''}</span>
+        </div>`).join('')}
+    </div>`).join('')}`;
+}
+
+function renderVulns(data) {
+  const el = document.getElementById('vulns-content');
+  if (!data || data.length === 0) {
+    el.innerHTML = `<div style="padding:2rem;font-family:var(--mono);color:var(--green);font-size:0.85rem">
+      ✓ NO CRITICAL VULNERABILITIES DETECTED
+    </div>`;
+    return;
+  }
+  el.innerHTML = data.map(host => `
+    <div class="card" style="margin-bottom:1rem">
+      <div class="card-header">
+        <div class="card-title">${esc(host.host)}</div>
+        ${host.hostname ? `<span style="font-size:0.7rem;color:var(--text-dim);margin-left:8px">${esc(host.hostname)}</span>` : ''}
+        <span class="card-badge badge-crit" style="margin-left:auto">${host.vulnerabilities.length} issue(s)</span>
+      </div>
+      ${host.vulnerabilities.map(v => `
+        <div class="vuln-item ${v.severity}">
+          <div class="vuln-header">
+            <span class="vuln-port">Port ${v.port}</span>
+            <span class="vuln-severity sev-${v.severity}">${v.severity}</span>
+          </div>
+          <div class="vuln-desc">${esc(v.description)}</div>
+          <div class="vuln-rec">↳ ${esc(v.recommendation)}</div>
+        </div>`).join('')}
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// Topology map
+// ═══════════════════════════════════════════════════════
+function renderTopology(routerData) {
+  const topo = document.getElementById('topology');
+  const svg  = document.getElementById('topo-svg');
+  document.getElementById('topo-empty').style.display = 'none';
+
+  const hosts = routerData.arp_hosts || [];
+  const gwIP  = routerData.gateway_ip;
+  const W = topo.offsetWidth, H = 300;
+
+  // Clear old nodes
+  document.querySelectorAll('.topo-node').forEach(n => n.remove());
+  svg.innerHTML = '';
+
+  const gw = { x: W/2, y: 60 };
+
+  // Gateway node
+  addTopoNode(topo, gw.x, gw.y, '⬡', gwIP || 'Gateway', 'gateway');
+
+  // Arrange hosts in arc
+  const n = hosts.length;
+  hosts.forEach((h, i) => {
+    const angle = n > 1 ? (Math.PI * 0.1) + (Math.PI * 0.8 * i / (n - 1)) : Math.PI / 2;
+    const r = Math.min(W * 0.38, 200);
+    const x = W/2 + r * Math.cos(angle) * (n === 1 ? 0 : 1);
+    const y = 160 + 70 * Math.sin(angle * 0.8);
+    addTopoNode(topo, x, y, '◻', h.ip, h.ip === gwIP ? 'gateway' : 'host');
+
+    // SVG line
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', gw.x); line.setAttribute('y1', gw.y + 18);
+    line.setAttribute('x2', x);    line.setAttribute('y2', y - 18);
+    line.setAttribute('stroke', '#1e2d3d');
+    line.setAttribute('stroke-width', '1');
+    svg.appendChild(line);
+  });
+}
+
+function addTopoNode(parent, x, y, icon, label, cls) {
+  const div = document.createElement('div');
+  div.className = 'topo-node ' + cls;
+  div.style.left = x + 'px';
+  div.style.top  = y + 'px';
+  div.innerHTML  = `<div class="topo-icon">${icon}</div><div class="topo-label">${esc(label)}</div>`;
+  parent.appendChild(div);
+}
+
+// ═══════════════════════════════════════════════════════
+// DoS Monitor
+// ═══════════════════════════════════════════════════════
+let alertStream = null;
+let alertCount = 0;
+
+async function startMonitor() {
+  try {
+    await fetch(API + '/security/monitor/start', { method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({}) });
+    state.monitorActive = true;
+    document.getElementById('mon-status').style.color = 'var(--green)';
+    document.getElementById('mon-status').textContent = 'ACTIVE';
+    document.getElementById('btn-start-monitor').disabled = true;
+    document.getElementById('btn-stop-monitor').disabled = false;
+    document.getElementById('dos-stream').innerHTML = '';
+    subscribeAlerts();
+  } catch(e) { alert('Could not start monitor: ' + e.message); }
+}
+
+async function stopMonitor() {
+  await fetch(API + '/security/monitor/stop', { method: 'POST' });
+  if (alertStream) { alertStream.close(); alertStream = null; }
+  state.monitorActive = false;
+  document.getElementById('mon-status').style.color = 'var(--text-dim)';
+  document.getElementById('mon-status').textContent = 'STOPPED';
+  document.getElementById('btn-start-monitor').disabled = false;
+  document.getElementById('btn-stop-monitor').disabled = true;
+}
+
+function subscribeAlerts() {
+  alertStream = new EventSource(API + '/security/alerts/stream');
+  alertStream.onmessage = e => {
+    const alert = JSON.parse(e.data);
+    appendAlert(alert);
+    alertCount++;
+    document.getElementById('mon-alerts').textContent = alertCount;
+    document.getElementById('dos-badge').textContent = alertCount;
+    document.getElementById('dos-badge').classList.add('visible');
+    document.getElementById('alert-badge').textContent = alertCount;
+    document.getElementById('alert-badge').classList.add('visible');
+    state.alerts.push(alert);
+    renderAlertLog();
+  };
+}
+
+function appendAlert(a) {
+  const el = document.getElementById('dos-stream');
+  const cls = a.type.includes('DoS') ? 'alert-type-dos'
+             : a.type.includes('SYN') ? 'alert-type-syn' : 'alert-type-err';
+  const time = a.timestamp ? a.timestamp.slice(11,19) : '';
+  const row = document.createElement('div');
+  row.className = 'alert-item';
+  row.innerHTML = `
+    <span class="${cls}">[${esc(a.type)}]</span>
+    <span class="alert-src">${esc(a.source_ip)}</span>
+    <span class="alert-detail">${esc(a.detail)}</span>
+    <span class="alert-time">${time}</span>`;
+  el.prepend(row);
+}
+
+function renderAlertLog() {
+  const el = document.getElementById('alerts-content');
+  if (!state.alerts.length) {
+    el.innerHTML = empty('No alerts recorded');
+    return;
+  }
+  el.innerHTML = [...state.alerts].reverse().map(a => {
+    const cls = a.type.includes('DoS') ? 'alert-type-dos'
+              : a.type.includes('SYN') ? 'alert-type-syn' : 'alert-type-err';
+    const time = a.timestamp ? a.timestamp.slice(11,19) : '';
+    return `<div class="alert-item">
+      <span class="${cls}">[${esc(a.type)}]</span>
+      <span class="alert-src">${esc(a.source_ip)}</span>
+      <span class="alert-detail">${esc(a.detail)}</span>
+      <span class="alert-time">${time}</span>
+    </div>`;
+  }).join('');
+}
+
+function clearAlerts() {
+  state.alerts = [];
+  alertCount = 0;
+  document.getElementById('mon-alerts').textContent = '0';
+  renderAlertLog();
+}
+
+// ═══════════════════════════════════════════════════════
+// Helpers
+// ═══════════════════════════════════════════════════════
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function empty(msg) {
+  return `<div class="empty"><div class="empty-icon">⬡</div>${msg}</div>`;
+}
+
+function showError(id, msg) {
+  document.getElementById(id).innerHTML =
+    `<div style="padding:1rem;font-family:var(--mono);font-size:0.75rem;color:var(--red)">✕ Error: ${esc(msg)}</div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// Boot
+// ═══════════════════════════════════════════════════════
+checkStatus();
+setInterval(checkStatus, 15000);
+</script>
+</body>
+</html>
